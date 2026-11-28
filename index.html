@@ -1,0 +1,410 @@
+<title>Suno Shuffle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: count dial on top, then the output panel, then always-include and word bank side by side (stacked on phones). Dark by choice. */
+:root {
+  --bg: #0e0f13;
+  --surface: #16181e;
+  --surface-2: #1d2028;
+  --line: #2b2e39;
+  --fg: #e9e7f0;
+  --muted: #8f8da1;
+  --accent: #ff7a59;
+  --accent-ink: #1a0d08;
+  --accent-soft: rgba(255, 122, 89, 0.14);
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: hidden; overflow-x: clip; }
+body {
+  overflow-x: hidden; overflow-x: clip;
+  max-width: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { width: 100%; min-width: 0; max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.7rem, 5vw, 2.4rem); letter-spacing: -0.02em; line-height: 1.1; margin: 0 0 6px; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 60ch; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; }
+
+/* Count dial */
+.count { display: flex; flex-direction: column; gap: 14px; }
+.dial { display: flex; align-items: center; justify-content: center; gap: 22px; }
+.readout { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+input[type="number"].big {
+  font-family: var(--font-display); font-weight: 700; font-size: 3rem; line-height: 1.05;
+  width: 4.2ch; text-align: center; padding: 2px 0; background: transparent; border: 0;
+  border-bottom: 2px solid var(--line); border-radius: 0; color: var(--fg);
+  -moz-appearance: textfield; appearance: textfield;
+}
+input[type="number"].big::-webkit-inner-spin-button,
+input[type="number"].big::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"].big:focus-visible { outline: none; border-bottom-color: var(--accent); }
+button.step {
+  width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 1.5rem; line-height: 1;
+  display: grid; place-items: center; flex: none;
+}
+
+.slider-wrap { position: relative; padding-inline: 2px; }
+input[type="range"].slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 34px; margin: 0;
+  background: transparent; cursor: pointer; --pct: 18%;
+}
+input[type="range"].slider:focus-visible { outline: none; }
+.slider::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 99px;
+  background: linear-gradient(to right, var(--accent) var(--pct), var(--surface-2) var(--pct));
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -9px;
+  border-radius: 50%; background: var(--fg); border: 4px solid var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); transition: transform 0.12s;
+}
+.slider:active::-webkit-slider-thumb { transform: scale(1.12); }
+.slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 6px var(--accent); }
+.slider::-moz-range-track { height: 8px; border-radius: 99px; background: var(--surface-2); }
+.slider::-moz-range-progress { height: 8px; border-radius: 99px; background: var(--accent); }
+.slider::-moz-range-thumb {
+  width: 26px; height: 26px; border-radius: 50%; background: var(--fg);
+  border: 4px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.slider:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 6px var(--accent); }
+.ticks { position: relative; height: 1.3em; }
+.ticks span {
+  position: absolute; left: calc(13px + (100% - 26px) * var(--f)); transform: translateX(-50%);
+  font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.presets { justify-content: center; }
+button.chip {
+  padding: 6px 14px; border-radius: 99px; font-size: 0.85rem; font-weight: 500;
+  background: var(--bg); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+button.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* Output */
+.result { display: flex; flex-direction: column; gap: 14px; border-color: #3a3d4b; }
+.out {
+  font-family: var(--font-mono);
+  font-size: clamp(0.95rem, 2.6vw, 1.15rem);
+  line-height: 1.7;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  min-height: 5.5rem;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.out .req { color: var(--accent); font-weight: 500; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.row .grow { flex: 1; min-width: 0; }
+.meta { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.note { color: var(--accent); font-size: 0.85rem; min-height: 1.3em; margin: 0; }
+
+button {
+  font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px;
+  padding: 10px 18px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg);
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+button:hover { border-color: #444857; background: #232733; }
+button:active { transform: translateY(1px); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover { background: #ff8d70; border-color: #ff8d70; }
+button.ghost { background: transparent; padding: 6px 10px; font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+button.chip:hover { background: var(--surface-2); }
+button.chip[aria-pressed="true"]:hover { background: var(--accent-soft); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 0.82rem; margin: 0; }
+
+textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px; width: 100%; min-width: 0;
+  resize: vertical; line-height: 1.55; font-size: 0.9rem;
+}
+textarea::placeholder { color: #5e5c70; }
+
+.seg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg label { flex: 1; text-align: center; padding: 9px 8px; cursor: pointer; font-size: 0.88rem; color: var(--muted); background: var(--bg); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (max-width: 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 16px; }
+  .dial { gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { button, .slider::-webkit-slider-thumb { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Suno Shuffle</h1>
+    <p>Draw a random set of words and phrases from your own bank, keep the ones you always want, and paste the result into Suno.</p>
+  </header>
+
+  <section class="panel count" aria-labelledby="count-label">
+    <div class="row">
+      <label class="label grow" id="count-label" for="count">How many words and phrases</label>
+      <span class="meta">Includes your always-include phrases</span>
+    </div>
+    <div class="dial">
+      <button class="step" id="minus" type="button" aria-label="Fewer items">&minus;</button>
+      <div class="readout">
+        <input type="number" class="big" id="count" min="1" max="200" value="8" inputmode="numeric">
+        <span class="meta">items</span>
+      </div>
+      <button class="step" id="plus" type="button" aria-label="More items">+</button>
+    </div>
+    <div class="slider-wrap">
+      <input type="range" class="slider" id="countRange" min="1" max="40" value="8" aria-label="Number of words and phrases">
+      <div class="ticks" aria-hidden="true">
+        <span style="--f:0">1</span>
+        <span style="--f:0.2308">10</span>
+        <span style="--f:0.4872">20</span>
+        <span style="--f:0.7436">30</span>
+        <span style="--f:1">40</span>
+      </div>
+    </div>
+    <div class="row presets" role="group" aria-label="Quick amounts">
+      <span class="meta">Quick pick</span>
+      <button class="chip" type="button" data-n="4" aria-pressed="false">4</button>
+      <button class="chip" type="button" data-n="8" aria-pressed="false">8</button>
+      <button class="chip" type="button" data-n="12" aria-pressed="false">12</button>
+      <button class="chip" type="button" data-n="20" aria-pressed="false">20</button>
+      <button class="chip" type="button" data-n="30" aria-pressed="false">30</button>
+    </div>
+    <p class="hint" style="text-align:center">The slider goes to 40. Type a number in the box for anything up to 200.</p>
+  </section>
+
+  <section class="panel result" aria-labelledby="out-label">
+    <div class="row">
+      <span class="label grow" id="out-label">Your prompt</span>
+      <span class="meta" id="meta"></span>
+    </div>
+    <div class="out" id="out" aria-live="polite"></div>
+    <p class="note" id="note"></p>
+    <div class="row">
+      <button class="primary" id="gen" type="button">Shuffle again</button>
+      <button id="copy" type="button">Copy</button>
+      <span class="meta">Phrases you always include show in orange.</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel field">
+      <div class="field-head">
+        <label class="label" for="req">Always include</label>
+        <span class="meta" id="reqCount"></span>
+      </div>
+      <textarea id="req" rows="6" placeholder="One per line or separated by commas, for example:&#10;cinematic strings, slow burn build"></textarea>
+      <span class="label" style="margin-top:4px">Where they appear</span>
+      <div class="seg" role="radiogroup" aria-label="Position of always-include phrases">
+        <label><input type="radio" name="pos" value="shuffle" checked><span>Mixed in</span></label>
+        <label><input type="radio" name="pos" value="start"><span>At the start</span></label>
+      </div>
+    </section>
+
+    <section class="panel field">
+      <div class="field-head">
+        <label class="label" for="bank">Word bank</label>
+        <span class="row" style="gap:4px">
+          <span class="meta" id="bankCount"></span>
+          <button class="ghost" id="reset" type="button">Reset to defaults</button>
+        </span>
+      </div>
+      <textarea id="bank" rows="18" spellcheck="false"></textarea>
+      <p class="hint">Separate entries with commas or new lines. Duplicates are ignored. Edit freely, your changes are remembered in this browser.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEFAULT_BANK = [
+    "indie folk, dream pop, synthwave, lo-fi hip hop, shoegaze, post-punk, bossa nova, trip hop, art rock, Americana, deep house, neo-soul, math rock, new wave, southern gothic, psychedelic soul, afrobeat, city pop, darkwave, alt country",
+    "Hip-Hop, Pop, Country, Classical, Classic, EDM, surf, Quartet, Barbershop Quartet, Ethnic, Eastern",
+    "melancholic, euphoric, nostalgic, haunting, dreamy, defiant, tender, restless, hypnotic, bittersweet, triumphant, eerie, warm, wistful, smoky, glitchy",
+    "Crunch, Grind, Rough, Wild, Hyper, Fast, Eclectic, Conscious, Fire, Crazy, Smooth, Funky, Fancy, Minimal, Rushed, Bustling, Distorted, Broken, Dreary, Drunk, Woozy, Wobbly, wobble, surge",
+    "fingerpicked acoustic guitar, analog synth pads, upright bass, brushed drums, Rhodes piano, tape-saturated drums, twangy baritone guitar, soaring strings, 808 sub bass, muted trumpet, pedal steel, vintage drum machine, harp arpeggios, detuned piano, slide guitar, warm Wurlitzer",
+    "layered harmonies, whispered verses, falsetto hook, spoken word intro, choir swells, call and response, raspy alto, crooning baritone",
+    "slow burn build, half-time groove, sparse arrangement, huge chorus, minimal intro, key change in the last chorus, driving four on the floor, swung 6/8 feel, stripped-back bridge, fade-out ending",
+    "vinyl crackle, tape hiss, wide stereo mix, lo-fi texture, glossy production, live room sound, heavy reverb, sidechain pump, bedroom recording, analog warmth",
+    "late night drive, rain on the window, neon city, empty highway, golden hour, summer's end, abandoned fairground, coastal town, last train home, kitchen at 3am"
+  ].join(", ");
+
+  var KEY = "suno-shuffle-v2";
+  var SLIDER_MAX = 40;
+  var $ = function (id) { return document.getElementById(id); };
+  var bankEl = $("bank"), reqEl = $("req"), countEl = $("count"), rangeEl = $("countRange");
+  var outEl = $("out"), noteEl = $("note"), metaEl = $("meta");
+  var chips = Array.prototype.slice.call(document.querySelectorAll("button.chip"));
+  var current = [];
+
+  function parse(s) {
+    var seen = {}, out = [];
+    String(s || "").split(/[,\n]/).forEach(function (x) {
+      var t = x.trim().replace(/\s+/g, " ");
+      if (!t) return;
+      var k = t.toLowerCase();
+      if (seen[k]) return;
+      seen[k] = true;
+      out.push(t);
+    });
+    return out;
+  }
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function position() { return document.querySelector('input[name="pos"]:checked').value; }
+  function clampCount(v) { v = parseInt(v, 10); if (isNaN(v) || v < 1) v = 1; return Math.min(v, 200); }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        bank: bankEl.value, req: reqEl.value, count: clampCount(countEl.value), pos: position()
+      }));
+    } catch (e) {}
+  }
+  function load() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    bankEl.value = s && typeof s.bank === "string" ? s.bank : DEFAULT_BANK;
+    reqEl.value = s && typeof s.req === "string" ? s.req : "cinematic strings";
+    syncDial(s && s.count ? clampCount(s.count) : 8, true);
+    if (s && s.pos) {
+      var r = document.querySelector('input[name="pos"][value="' + s.pos + '"]');
+      if (r) r.checked = true;
+    }
+  }
+
+  /* Keep the slider fill, presets and (optionally) the number box in step with one value. */
+  function syncDial(v, writeNumber) {
+    var sv = Math.min(v, SLIDER_MAX);
+    if (writeNumber) countEl.value = v;
+    rangeEl.value = sv;
+    rangeEl.style.setProperty("--pct", ((sv - 1) / (SLIDER_MAX - 1) * 100) + "%");
+    chips.forEach(function (c) { c.setAttribute("aria-pressed", String(parseInt(c.dataset.n, 10) === v)); });
+  }
+  function setCount(v) {
+    v = clampCount(v);
+    syncDial(v, true);
+    save(); generate();
+  }
+
+  function updateCounts() {
+    var b = parse(bankEl.value).length, r = parse(reqEl.value).length;
+    $("bankCount").textContent = b + (b === 1 ? " entry" : " entries");
+    $("reqCount").textContent = r + (r === 1 ? " phrase" : " phrases");
+  }
+
+  function generate() {
+    var req = parse(reqEl.value);
+    var reqKeys = {};
+    req.forEach(function (x) { reqKeys[x.toLowerCase()] = true; });
+    var bank = parse(bankEl.value).filter(function (x) { return !reqKeys[x.toLowerCase()]; });
+    var want = clampCount(countEl.value);
+    var total = Math.max(want, req.length);
+    var need = total - req.length;
+    var notes = [];
+    if (req.length > want) notes.push("You always include " + req.length + " phrases, so the total is " + req.length + " instead of " + want + ".");
+    if (need > bank.length) {
+      notes.push("The word bank only has " + bank.length + " other entries, so the total is " + (req.length + bank.length) + ".");
+      need = bank.length;
+    }
+    var picked = shuffle(bank).slice(0, need);
+    current = position() === "start" ? req.concat(picked) : shuffle(req.concat(picked));
+
+    outEl.textContent = "";
+    if (!current.length) {
+      outEl.textContent = "Add some entries to the word bank or always-include box, then shuffle.";
+    }
+    current.forEach(function (item, i) {
+      if (i) outEl.appendChild(document.createTextNode(", "));
+      var sp = document.createElement("span");
+      if (reqKeys[item.toLowerCase()]) sp.className = "req";
+      sp.textContent = item;
+      outEl.appendChild(sp);
+    });
+    var str = current.join(", ");
+    metaEl.textContent = current.length + (current.length === 1 ? " item" : " items") + " " + String.fromCharCode(183) + " " + str.length + " characters";
+    noteEl.textContent = notes.join(" ");
+  }
+
+  function flash(btn, text) {
+    var old = btn.dataset.label || btn.textContent;
+    btn.dataset.label = old;
+    btn.textContent = text;
+    setTimeout(function () { btn.textContent = old; }, 1500);
+  }
+  function selectOut() {
+    var r = document.createRange();
+    r.selectNodeContents(outEl);
+    var s = window.getSelection();
+    s.removeAllRanges(); s.addRange(r);
+  }
+  $("copy").addEventListener("click", function () {
+    var btn = this, str = current.join(", ");
+    if (!str) return;
+    var ok = function () { flash(btn, "Copied"); };
+    var fail = function () { selectOut(); flash(btn, "Selected, press copy"); };
+    try {
+      navigator.clipboard.writeText(str).then(ok, fail);
+    } catch (e) { fail(); }
+  });
+
+  $("gen").addEventListener("click", generate);
+  $("reset").addEventListener("click", function () {
+    bankEl.value = DEFAULT_BANK; updateCounts(); save(); generate();
+  });
+
+  /* Count controls */
+  rangeEl.addEventListener("input", function () { setCount(rangeEl.value); });
+  $("minus").addEventListener("click", function () { setCount(clampCount(countEl.value) - 1); });
+  $("plus").addEventListener("click", function () { setCount(clampCount(countEl.value) + 1); });
+  chips.forEach(function (c) {
+    c.addEventListener("click", function () { setCount(c.dataset.n); });
+  });
+  countEl.addEventListener("input", function () {
+    var v = parseInt(countEl.value, 10);
+    if (isNaN(v) || v < 1) return;          /* let the person finish typing */
+    v = clampCount(v);
+    syncDial(v, false); save(); generate();
+  });
+  countEl.addEventListener("blur", function () { setCount(countEl.value); });
+  countEl.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); setCount(countEl.value); }
+  });
+
+  [bankEl, reqEl].forEach(function (el) {
+    el.addEventListener("input", function () { updateCounts(); save(); });
+  });
+  reqEl.addEventListener("change", generate);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="pos"]'), function (r) {
+    r.addEventListener("change", function () { save(); generate(); });
+  });
+
+  load(); updateCounts(); generate();
+})();
+</script>
