@@ -129,23 +129,35 @@ button.chip[aria-pressed="true"] { background: var(--accent-soft); border-color:
 .meta { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .note { color: var(--accent); font-size: 0.85rem; min-height: 1.3em; margin: 0; }
 .result [role="status"]:empty { position: absolute; margin: 0; }
-.toast {
-  position: fixed;
-  z-index: 1;
-  inset-inline: 16px;
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  width: max-content;
-  max-width: calc(100% - 32px);
-  margin: 0 auto;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--fg);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.toast:empty { opacity: 0; }
+#copy { inline-size: 8em; white-space: nowrap; }
+#copy.copied {
+  animation: copy-confirmation 1.1s ease-in-out;
+}
+@keyframes copy-confirmation {
+  25%, 65% {
+    background-color: #52d273;
+    border-color: #52d273;
+    color: #0e2414;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #copy.copied {
+    animation: none;
+    background-color: #52d273;
+    border-color: #52d273;
+    color: #0e2414;
+  }
+}
 #copy:active { transform: none; }
 
 button {
@@ -274,7 +286,7 @@ textarea::placeholder { color: #5e5c70; }
   </div>
 </div>
 
-<p class="toast" id="copyStatus" role="status"></p>
+<p class="visually-hidden" id="copyStatus" role="status"></p>
 
 <script>
 (function () {
@@ -299,7 +311,7 @@ textarea::placeholder { color: #5e5c70; }
   var copyEl = $("copy"), copyStatusEl = $("copyStatus"), pendingEl = $("pending");
   var current = [];
   var appliedSettings;
-  var copyToastTimer;
+  var copyFeedbackTimer;
 
   $("sliderMax").textContent = sliderMax;
   $("countMax").textContent = countEl.max;
@@ -411,8 +423,15 @@ textarea::placeholder { color: #5e5c70; }
     noteEl.textContent = notes.join(" ");
     appliedSettings = settings();
     pendingEl.textContent = "";
-    copyStatusEl.textContent = "";
+    resetCopyFeedback();
     copyEl.disabled = current.length === 0;
+  }
+
+  function resetCopyFeedback() {
+    clearTimeout(copyFeedbackTimer);
+    copyEl.textContent = "Copy";
+    copyEl.classList.remove("copied");
+    copyStatusEl.textContent = "";
   }
 
   function copyWithEvent(text) {
@@ -447,9 +466,15 @@ textarea::placeholder { color: #5e5c70; }
     }
 
     if (prompt !== current) return;
-    clearTimeout(copyToastTimer);
+    clearTimeout(copyFeedbackTimer);
+    copyEl.textContent = copied ? "Copied!" : "Try again";
+    copyEl.classList.toggle("copied", copied);
+    var flash = copyEl.getAnimations().find(function (animation) {
+      return animation.animationName === "copy-confirmation";
+    });
+    if (flash) flash.currentTime = 0;
     copyStatusEl.textContent = copied ? "Copied!" : "Couldn’t copy. Try copying the prompt manually.";
-    copyToastTimer = setTimeout(function () { copyStatusEl.textContent = ""; }, 2500);
+    copyFeedbackTimer = setTimeout(resetCopyFeedback, copied ? 1100 : 2500);
   });
 
   $("gen").addEventListener("click", generate);
