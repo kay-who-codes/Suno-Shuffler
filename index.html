@@ -141,7 +141,7 @@ button.chip[aria-pressed="true"] { background: var(--accent-soft); border-color:
 }
 #copy { inline-size: 8em; white-space: nowrap; }
 #copy.copied {
-  animation: copy-confirmation 1.1s ease-in-out;
+  animation: copy-confirmation 0.5s ease-in-out;
 }
 @keyframes copy-confirmation {
   25%, 65% {
@@ -474,7 +474,7 @@ textarea::placeholder { color: #5e5c70; }
     });
     if (flash) flash.currentTime = 0;
     copyStatusEl.textContent = copied ? "Copied!" : "Couldn’t copy. Try copying the prompt manually.";
-    copyFeedbackTimer = setTimeout(resetCopyFeedback, copied ? 1100 : 2500);
+    copyFeedbackTimer = setTimeout(resetCopyFeedback, copied ? 500 : 800);
   });
 
   $("gen").addEventListener("click", generate);
