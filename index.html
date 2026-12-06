@@ -128,13 +128,33 @@ button.chip[aria-pressed="true"] { background: var(--accent-soft); border-color:
 .row .grow { flex: 1; min-width: 0; }
 .meta { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .note { color: var(--accent); font-size: 0.85rem; min-height: 1.3em; margin: 0; }
+.result [role="status"]:empty { position: absolute; margin: 0; }
+.toast {
+  position: fixed;
+  z-index: 1;
+  inset-inline: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--fg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.toast:empty { opacity: 0; }
+#copy:active { transform: none; }
 
 button {
   font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px;
   padding: 10px 18px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg);
   transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
-button:hover { border-color: #444857; background: #232733; }
+button:disabled { opacity: 0.5; cursor: default; }
+button:not(:disabled):hover { border-color: #444857; background: #232733; }
 button:active { transform: translateY(1px); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button.primary:hover { background: #ff8d70; border-color: #ff8d70; }
@@ -185,30 +205,30 @@ textarea::placeholder { color: #5e5c70; }
     <div class="dial">
       <button class="step" id="minus" type="button" aria-label="Fewer items">&minus;</button>
       <div class="readout">
-        <input type="number" class="big" id="count" min="1" max="200" value="8" inputmode="numeric">
+        <input type="number" class="big" id="count" min="1" max="200" value="4" inputmode="numeric">
         <span class="meta">items</span>
       </div>
       <button class="step" id="plus" type="button" aria-label="More items">+</button>
     </div>
     <div class="slider-wrap">
-      <input type="range" class="slider" id="countRange" min="1" max="40" value="8" aria-label="Number of words and phrases">
+      <input type="range" class="slider" id="countRange" min="1" max="12" value="4" aria-label="Number of words and phrases">
       <div class="ticks" aria-hidden="true">
-        <span style="--f:0">1</span>
-        <span style="--f:0.2308">10</span>
-        <span style="--f:0.4872">20</span>
-        <span style="--f:0.7436">30</span>
-        <span style="--f:1">40</span>
+        <span>1</span>
+        <span>3</span>
+        <span>6</span>
+        <span>9</span>
+        <span>12</span>
       </div>
     </div>
     <div class="row presets" role="group" aria-label="Quick amounts">
       <span class="meta">Quick pick</span>
+      <button class="chip" type="button" data-n="2" aria-pressed="false">2</button>
+      <button class="chip" type="button" data-n="3" aria-pressed="false">3</button>
       <button class="chip" type="button" data-n="4" aria-pressed="false">4</button>
-      <button class="chip" type="button" data-n="8" aria-pressed="false">8</button>
-      <button class="chip" type="button" data-n="12" aria-pressed="false">12</button>
-      <button class="chip" type="button" data-n="20" aria-pressed="false">20</button>
-      <button class="chip" type="button" data-n="30" aria-pressed="false">30</button>
+      <button class="chip" type="button" data-n="5" aria-pressed="false">5</button>
+      <button class="chip" type="button" data-n="6" aria-pressed="false">6</button>
     </div>
-    <p class="hint" style="text-align:center">The slider goes to 40. Type a number in the box for anything up to 200.</p>
+    <p class="hint" style="text-align:center">The slider goes to <span id="sliderMax"></span>. Type a number in the box for anything up to <span id="countMax"></span>.</p>
   </section>
 
   <section class="panel result" aria-labelledby="out-label">
@@ -217,10 +237,11 @@ textarea::placeholder { color: #5e5c70; }
       <span class="meta" id="meta"></span>
     </div>
     <div class="out" id="out" aria-live="polite"></div>
-    <p class="note" id="note"></p>
+    <p class="note" id="note" role="status"></p>
+    <p class="hint" id="pending" role="status"></p>
     <div class="row">
       <button class="primary" id="gen" type="button">Shuffle again</button>
-      <button id="copy" type="button">Copy</button>
+      <button id="copy" type="button" disabled>Copy</button>
       <span class="meta">Phrases you always include show in orange.</span>
     </div>
   </section>
@@ -231,7 +252,7 @@ textarea::placeholder { color: #5e5c70; }
         <label class="label" for="req">Always include</label>
         <span class="meta" id="reqCount"></span>
       </div>
-      <textarea id="req" rows="6" placeholder="One per line or separated by commas, for example:&#10;cinematic strings, slow burn build"></textarea>
+      <textarea id="req" rows="6" placeholder="One per line or separated by commas, for example:&#10;hip-hop, slow burn build"></textarea>
       <span class="label" style="margin-top:4px">Where they appear</span>
       <div class="seg" role="radiogroup" aria-label="Position of always-include phrases">
         <label><input type="radio" name="pos" value="shuffle" checked><span>Mixed in</span></label>
@@ -253,6 +274,8 @@ textarea::placeholder { color: #5e5c70; }
   </div>
 </div>
 
+<p class="toast" id="copyStatus" role="status"></p>
+
 <script>
 (function () {
   var DEFAULT_BANK = [
@@ -260,7 +283,7 @@ textarea::placeholder { color: #5e5c70; }
     "Hip-Hop, Pop, Country, Classical, Classic, EDM, surf, Quartet, Barbershop Quartet, Ethnic, Eastern",
     "melancholic, euphoric, nostalgic, haunting, dreamy, defiant, tender, restless, hypnotic, bittersweet, triumphant, eerie, warm, wistful, smoky, glitchy",
     "Crunch, Grind, Rough, Wild, Hyper, Fast, Eclectic, Conscious, Fire, Crazy, Smooth, Funky, Fancy, Minimal, Rushed, Bustling, Distorted, Broken, Dreary, Drunk, Woozy, Wobbly, wobble, surge",
-    "fingerpicked acoustic guitar, analog synth pads, upright bass, brushed drums, Rhodes piano, tape-saturated drums, twangy baritone guitar, soaring strings, 808 sub bass, muted trumpet, pedal steel, vintage drum machine, harp arpeggios, detuned piano, slide guitar, warm Wurlitzer",
+    "fingerpicked acoustic guitar, analog synth pads, upright bass, brushed drums, Rhodes piano, tape-saturated drums, twangy baritone guitar, soaring strings, cinematic, cimematic strings, 808 sub bass, muted trumpet, pedal steel, vintage drum machine, harp arpeggios, detuned piano, slide guitar, warm Wurlitzer",
     "layered harmonies, whispered verses, falsetto hook, spoken word intro, choir swells, call and response, raspy alto, crooning baritone",
     "slow burn build, half-time groove, sparse arrangement, huge chorus, minimal intro, key change in the last chorus, driving four on the floor, swung 6/8 feel, stripped-back bridge, fade-out ending",
     "vinyl crackle, tape hiss, wide stereo mix, lo-fi texture, glossy production, live room sound, heavy reverb, sidechain pump, bedroom recording, analog warmth",
@@ -268,12 +291,21 @@ textarea::placeholder { color: #5e5c70; }
   ].join(", ");
 
   var KEY = "suno-shuffle-v2";
-  var SLIDER_MAX = 40;
   var $ = function (id) { return document.getElementById(id); };
   var bankEl = $("bank"), reqEl = $("req"), countEl = $("count"), rangeEl = $("countRange");
   var outEl = $("out"), noteEl = $("note"), metaEl = $("meta");
   var chips = Array.prototype.slice.call(document.querySelectorAll("button.chip"));
+  var sliderMin = Number(rangeEl.min), sliderMax = Number(rangeEl.max);
+  var copyEl = $("copy"), copyStatusEl = $("copyStatus"), pendingEl = $("pending");
   var current = [];
+  var appliedSettings;
+  var copyToastTimer;
+
+  $("sliderMax").textContent = sliderMax;
+  $("countMax").textContent = countEl.max;
+  document.querySelectorAll(".ticks span").forEach(function (tick) {
+    tick.style.setProperty("--f", sliderFraction(Number(tick.textContent)));
+  });
 
   function parse(s) {
     var seen = {}, out = [];
@@ -296,39 +328,48 @@ textarea::placeholder { color: #5e5c70; }
     return a;
   }
   function position() { return document.querySelector('input[name="pos"]:checked').value; }
-  function clampCount(v) { v = parseInt(v, 10); if (isNaN(v) || v < 1) v = 1; return Math.min(v, 200); }
+  function clampCount(v) { v = parseInt(v, 10); if (isNaN(v) || v < 1) v = 1; return Math.min(v, Number(countEl.max)); }
 
-  function save() {
-    try {
-      localStorage.setItem(KEY, JSON.stringify({
-        bank: bankEl.value, req: reqEl.value, count: clampCount(countEl.value), pos: position()
-      }));
-    } catch (e) {}
+  function settings() {
+    return JSON.stringify({
+      bank: bankEl.value, req: reqEl.value, count: clampCount(countEl.value), pos: position()
+    });
+  }
+
+  function saveEdits() {
+    var draft = settings();
+    try { localStorage.setItem(KEY, draft); } catch (e) {}
+    var message = draft === appliedSettings ? "" : "Changes pending. Select Shuffle again to update your prompt.";
+    if (pendingEl.textContent !== message) pendingEl.textContent = message;
   }
   function load() {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
     bankEl.value = s && typeof s.bank === "string" ? s.bank : DEFAULT_BANK;
-    reqEl.value = s && typeof s.req === "string" ? s.req : "cinematic strings";
-    syncDial(s && s.count ? clampCount(s.count) : 8, true);
+    reqEl.value = s && typeof s.req === "string" ? s.req : "hip-hop";
+    syncDial(s && s.count ? clampCount(s.count) : Number(countEl.defaultValue), true);
     if (s && s.pos) {
       var r = document.querySelector('input[name="pos"][value="' + s.pos + '"]');
       if (r) r.checked = true;
     }
   }
 
+  function sliderFraction(value) {
+    return (value - sliderMin) / (sliderMax - sliderMin);
+  }
+
   /* Keep the slider fill, presets and (optionally) the number box in step with one value. */
   function syncDial(v, writeNumber) {
-    var sv = Math.min(v, SLIDER_MAX);
+    var sv = Math.min(v, sliderMax);
     if (writeNumber) countEl.value = v;
     rangeEl.value = sv;
-    rangeEl.style.setProperty("--pct", ((sv - 1) / (SLIDER_MAX - 1) * 100) + "%");
+    rangeEl.style.setProperty("--pct", (sliderFraction(sv) * 100) + "%");
     chips.forEach(function (c) { c.setAttribute("aria-pressed", String(parseInt(c.dataset.n, 10) === v)); });
   }
   function setCount(v) {
     v = clampCount(v);
     syncDial(v, true);
-    save(); generate();
+    saveEdits();
   }
 
   function updateCounts() {
@@ -368,33 +409,52 @@ textarea::placeholder { color: #5e5c70; }
     var str = current.join(", ");
     metaEl.textContent = current.length + (current.length === 1 ? " item" : " items") + " " + String.fromCharCode(183) + " " + str.length + " characters";
     noteEl.textContent = notes.join(" ");
+    appliedSettings = settings();
+    pendingEl.textContent = "";
+    copyStatusEl.textContent = "";
+    copyEl.disabled = current.length === 0;
   }
 
-  function flash(btn, text) {
-    var old = btn.dataset.label || btn.textContent;
-    btn.dataset.label = old;
-    btn.textContent = text;
-    setTimeout(function () { btn.textContent = old; }, 1500);
-  }
-  function selectOut() {
-    var r = document.createRange();
-    r.selectNodeContents(outEl);
-    var s = window.getSelection();
-    s.removeAllRanges(); s.addRange(r);
-  }
-  $("copy").addEventListener("click", function () {
-    var btn = this, str = current.join(", ");
-    if (!str) return;
-    var ok = function () { flash(btn, "Copied"); };
-    var fail = function () { selectOut(); flash(btn, "Selected, press copy"); };
+  function copyWithEvent(text) {
+    var wroteText = false;
+    function writeClipboard(event) {
+      if (!event.clipboardData) return;
+      event.clipboardData.setData("text/plain", text);
+      event.preventDefault();
+      wroteText = true;
+    }
+
+    document.addEventListener("copy", writeClipboard);
     try {
-      navigator.clipboard.writeText(str).then(ok, fail);
-    } catch (e) { fail(); }
+      return document.execCommand("copy") && wroteText;
+    } catch (e) {
+      return false;
+    } finally {
+      document.removeEventListener("copy", writeClipboard);
+    }
+  }
+
+  copyEl.addEventListener("click", async function () {
+    var prompt = current;
+    if (!prompt.length) return;
+    var text = prompt.join(", ");
+    var copied;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch (e) {
+      copied = copyWithEvent(text);
+    }
+
+    if (prompt !== current) return;
+    clearTimeout(copyToastTimer);
+    copyStatusEl.textContent = copied ? "Copied!" : "Couldn’t copy. Try copying the prompt manually.";
+    copyToastTimer = setTimeout(function () { copyStatusEl.textContent = ""; }, 2500);
   });
 
   $("gen").addEventListener("click", generate);
   $("reset").addEventListener("click", function () {
-    bankEl.value = DEFAULT_BANK; updateCounts(); save(); generate();
+    bankEl.value = DEFAULT_BANK; updateCounts(); saveEdits();
   });
 
   /* Count controls */
@@ -408,7 +468,7 @@ textarea::placeholder { color: #5e5c70; }
     var v = parseInt(countEl.value, 10);
     if (isNaN(v) || v < 1) return;          /* let the person finish typing */
     v = clampCount(v);
-    syncDial(v, false); save(); generate();
+    syncDial(v, false); saveEdits();
   });
   countEl.addEventListener("blur", function () { setCount(countEl.value); });
   countEl.addEventListener("keydown", function (e) {
@@ -416,11 +476,10 @@ textarea::placeholder { color: #5e5c70; }
   });
 
   [bankEl, reqEl].forEach(function (el) {
-    el.addEventListener("input", function () { updateCounts(); save(); });
+    el.addEventListener("input", function () { updateCounts(); saveEdits(); });
   });
-  reqEl.addEventListener("change", generate);
   Array.prototype.forEach.call(document.querySelectorAll('input[name="pos"]'), function (r) {
-    r.addEventListener("change", function () { save(); generate(); });
+    r.addEventListener("change", saveEdits);
   });
 
   load(); updateCounts(); generate();
