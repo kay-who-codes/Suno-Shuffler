@@ -281,7 +281,7 @@ textarea::placeholder { color: #5e5c70; }
         </span>
       </div>
       <textarea id="bank" rows="18" spellcheck="false"></textarea>
-      <p class="hint">Separate entries with commas or new lines. Duplicates are ignored. Edit freely, your changes are remembered in this browser.</p>
+      <p class="hint">Separate entries with commas or new lines. Lines starting with “# ” are headings. Your browser saves edits and the shuffle ignores duplicates.</p>
     </section>
   </div>
 </div>
@@ -291,16 +291,70 @@ textarea::placeholder { color: #5e5c70; }
 <script>
 (function () {
   var DEFAULT_BANK = [
-    "indie folk, synthwave, lo-fi hip hop, shoegaze, post-punk, bossa nova, trip hop, art rock, Americana, deep house, neo-soul, math rock, new wave, southern gothic, psychedelic soul, city pop, darkwave, alt country",
-    "Hip-Hop, Pop, Country, Classical, Classic, EDM, surf, Quartet, Barbershop Quartet, Ethnic, Eastern",
-    "melancholic, euphoric, nostalgic, haunting, dreamy, defiant, tender, restless, hypnotic, bittersweet, triumphant, eerie, warm, wistful, smoky, glitchy",
-    "Crunch, Grind, Rough, Wild, Hyper, Fast, Eclectic, Conscious, Fire, Crazy, Smooth, Funky, Fancy, Minimal, Rushed, Bustling, Distorted, Broken, Dreary, Drunk, Woozy, Wobbly, wobble, surge",
-    "fingerpicked acoustic guitar, analog synth pads, upright bass, Rhodes piano, tape-saturated drums, twangy baritone guitar, soaring strings, cinematic, cimematic strings, 808 sub bass, muted trumpet, pedal steel, vintage drum machine, harp arpeggios, detuned piano, slide guitar, warm Wurlitzer",
-    "choir swells, call and response, raspy alto, crooning baritone",
-    "slow burn build, half-time groove, sparse arrangement, huge chorus, minimal intro, key change in the last chorus, driving four on the floor, swung 6/8 feel, stripped-back bridge, fade-out ending",
-    "vinyl crackle, tape hiss, wide stereo mix, lo-fi texture, glossy production, live room sound, heavy reverb, sidechain pump, bedroom recording, analog warmth",
-    "late night drive, rain on the window, neon city, empty highway, golden hour, summer's end, abandoned fairground, coastal town, last train home, kitchen at 3am"
-  ].join(", ");
+    "# Genres and subgenres\n" + [
+      "alt country, Americana, art rock, Boom Bap, bossa nova",
+      "city pop, Classical, Country, darkwave, deep house",
+      "EDM, grime, Grunge, Hip-Hop, indie folk, garage rock",
+      "Klezmer, lo-fi hip hop, math rock, neo-soul",
+      "new wave, Pop, post-punk, jazz fusion, psychedelic soul",
+      "shoegaze, surf, synthwave, trip hop, UK garage"
+    ].join(", "),
+
+    "# Regional and cultural influences\n" + [
+      "Andalusian flamenco, Brazilian samba, Eastern, egyptian, Ethnic",
+      "Ghanaian highlife, greek, italian, jewish, Turkish folk"
+    ].join(", "),
+
+    "# Style and themes\n" + [
+      "baroque, cabaret, Cinematic, Classic, Conscious, Eclectic, Fancy",
+      "Funky, Majestic, Modern, Royal, southern gothic, surreal, whimsical"
+    ].join(", "),
+
+    "# Mood and emotion\n" + [
+      "apprehensive, bittersweet, defiant, dreamy, Dreary, Drunk",
+      "eerie, euphoric, haunting, hypnotic",
+      "melancholic, nostalgic, resigned, restless, tender",
+      "triumphant, wistful, Woozy, Wrath"
+    ].join(", "),
+
+    "# Energy and intensity\n" + [
+      "Bustling, Crazy, driving, Fire, frantic",
+      "hard, Hyper, laid-back, velvety, violent, Wild"
+    ].join(", "),
+
+    "# Tone and texture\n" + [
+      "Broken, Crunch, Distorted, glitchy",
+      "Grind, gritty, harsh, Rough, smoky",
+      "Smooth, warm, wobble, Wobbly"
+    ].join(", "),
+
+    "# Instruments and parts\n" + [
+      "808 sub bass, analog synth pads, bowed cello, Brass, cinematic strings, detuned piano",
+      "fingerpicked acoustic guitar, fretless bass, harp arpeggios, Horn Stabs, Horns, muted trumpet",
+      "pedal steel, Rhodes piano, slide guitar, soaring strings, tape-saturated drums",
+      "tremolo guitar, Trumpet, twangy baritone guitar, upright bass, vintage drum machine, warm Wurlitzer"
+    ].join(", "),
+
+    "# Vocals and ensembles\n" + [
+      "Barbershop Quartet, beatboxing, call and response, chant, choir swells",
+      "crooning baritone, Quartet, rap, raspy alto"
+    ].join(", "),
+
+    "# Tempo, rhythm and metre\n" + [
+      "4/4, 6/8, beats, Fast",
+      "four to the floor, half-time groove, offbeat accents, Rushed, syncopated bassline, swung"
+    ].join(", "),
+
+    "# Arrangement and dynamics\n" + [
+      "abrupt stop, Complex, Minimal, slow burn build",
+      "sparse arrangement, stripped-back bridge, surge"
+    ].join(", "),
+
+    "# Production and recording\n" + [
+      "analog warmth, bedroom recording, gated snare reverb, glossy production, heavy reverb, live room sound",
+      "lo-fi texture, sidechain pump, tape hiss, vinyl crackle, wide stereo mix"
+    ].join(", ")
+  ].join("\n\n");
 
   var KEY = "suno-shuffle-v2";
   var $ = function (id) { return document.getElementById(id); };
@@ -330,6 +384,9 @@ textarea::placeholder { color: #5e5c70; }
       out.push(t);
     });
     return out;
+  }
+  function parseBank(value) {
+    return parse(value.replace(/^[ \t]*#[ \t]+.*$/gm, ""));
   }
   function shuffle(a) {
     a = a.slice();
@@ -385,7 +442,7 @@ textarea::placeholder { color: #5e5c70; }
   }
 
   function updateCounts() {
-    var b = parse(bankEl.value).length, r = parse(reqEl.value).length;
+    var b = parseBank(bankEl.value).length, r = parse(reqEl.value).length;
     $("bankCount").textContent = b + (b === 1 ? " entry" : " entries");
     $("reqCount").textContent = r + (r === 1 ? " phrase" : " phrases");
   }
@@ -394,7 +451,7 @@ textarea::placeholder { color: #5e5c70; }
     var req = parse(reqEl.value);
     var reqKeys = {};
     req.forEach(function (x) { reqKeys[x.toLowerCase()] = true; });
-    var bank = parse(bankEl.value).filter(function (x) { return !reqKeys[x.toLowerCase()]; });
+    var bank = parseBank(bankEl.value).filter(function (x) { return !reqKeys[x.toLowerCase()]; });
     var want = clampCount(countEl.value);
     var total = Math.max(want, req.length);
     var need = total - req.length;
