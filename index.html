@@ -567,5 +567,69 @@ textarea::placeholder { color: #5e5c70; }
   load(); updateCounts(); generate();
 })();
 </script>
+
+  <script>
+/* Suno Shuffle presets: paste this whole block just before </body>, after the main script. */
+(function () {
+  var KEY = "suno-shuffle-presets-v1";
+  var bank = document.getElementById("bank"), req = document.getElementById("req");
+
+  var DEFAULTS = {
+    dnb: { req: "drum and bass", bank: [
+      "# Styles\nliquid drum and bass, jungle, atmospheric drum and bass, intelligent DnB, ragga jungle, soulful liquid",
+      "# Mood\ndreamy, euphoric, nostalgic, wistful, hypnotic, late-night, uplifting, mellow, eerie",
+      "# Drums and rhythm\n170 BPM, 174 BPM, chopped amen break, think break, rolling breakbeats, ghost snares, half-time breakdown, shuffled hats",
+      "# Bass\ndeep sub bass, reese bass, 808 sub drops, warm rolling bassline, dub bass",
+      "# Instruments and vocals\nRhodes chords, lush pads, jazz piano, strings, saxophone, muted trumpet, airy female vocals, soul vocal chops, ragga MC toasting",
+      "# Texture and production\ndub echoes, vinyl crackle, tape warmth, wide reverb, filtered intro, long build, vintage sampler grit"
+    ].join("\n\n") },
+    chill: { req: "chill", bank: [
+      "# Styles\nlo-fi hip hop, lo-fi beats, ambient, downtempo, trip hop, chillout, acoustic folk, indie folk, bossa nova",
+      "# Mood\ncalm, dreamy, cosy, nostalgic, bittersweet, tender, wistful, peaceful, introspective",
+      "# Tempo and rhythm\nslow tempo, 70 BPM, 85 BPM, lazy swung drums, brushed drums, soft kick, beatless, gentle groove",
+      "# Instruments\nfingerpicked acoustic guitar, nylon guitar, Rhodes piano, felt piano, warm pads, upright bass, soft strings, kalimba, flute",
+      "# Vocals\ninstrumental, breathy vocals, soft harmonies, hushed male vocals, wordless humming",
+      "# Texture and production\nvinyl crackle, tape hiss, rain ambience, field recordings, warm reverb, sparse arrangement, bedroom recording"
+    ].join("\n\n") }
+  };
+
+  var state = { active: "hiphop", sets: {} };
+  try { state = JSON.parse(localStorage.getItem(KEY)) || state; } catch (e) {}
+
+  var panel = document.createElement("section");
+  panel.className = "panel field";
+  panel.innerHTML = '<span class="label">Preset</span><div class="seg" role="radiogroup" aria-label="Preset">' +
+    [["hiphop", "Hip-Hop"], ["dnb", "DnB"], ["chill", "Chill"]].map(function (p) {
+      return '<label><input type="radio" name="preset" value="' + p[0] + '"' +
+        (p[0] === state.active ? " checked" : "") + "><span>" + p[1] + "</span></label>";
+    }).join("") + "</div>";
+  var first = document.querySelector(".panel.count");
+  first.parentNode.insertBefore(panel, first);
+
+  /* Lets the main script update its counts and save. */
+  function announce() { bank.dispatchEvent(new Event("input")); }
+
+  panel.addEventListener("change", function (e) {
+    var next = e.target.value;
+    state.sets[state.active] = { bank: bank.value, req: req.value };
+    var set = state.sets[next] || DEFAULTS[next];
+    state.active = next;
+    bank.value = set.bank;
+    req.value = set.req;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) {}
+    announce();
+    document.getElementById("gen").click();
+  });
+
+  /* Reset restores the current preset's bank. Hip-Hop uses the original handler. */
+  document.getElementById("reset").addEventListener("click", function (e) {
+    if (state.active === "hiphop") return;
+    e.stopImmediatePropagation();
+    bank.value = DEFAULTS[state.active].bank;
+    announce();
+  }, true);
+})();
+</script>
+  
 </body>
 </html>
